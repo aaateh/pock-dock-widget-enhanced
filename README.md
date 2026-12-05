@@ -1,6 +1,6 @@
 # Dock widget for Pock — enhanced
 
-> **EN:** Enhanced Dock widget for [Pock](https://pock.app): hide chosen apps from the Touch Bar dock by bundle id (defaults to Google Chrome), real unread badges from the macOS Dock via the Accessibility API, and a long-press context menu (Quit / Force Quit / Show all windows). Derived from [pock/dock-widget](https://github.com/pock/dock-widget) by Pierluigi Galdi — upstream has no LICENSE file, so all upstream credits remain (see [Attribution](#атрибуция)).
+> **EN:** Enhanced Dock widget for [Pock](https://pock.app): hide chosen apps from the Touch Bar dock by bundle id (defaults to Google Chrome), real unread badges from the macOS Dock via the Accessibility API, and a long-press context menu (Quit / Force Quit / Show all windows). Derived from [pock/dock-widget](https://github.com/pock/dock-widget) by Pierluigi Galdi — upstream has no LICENSE file, so all upstream credits remain (see [Attribution](#атрибуция)). Badges & App Expose require the Accessibility permission for Pock.
 
 Расширенная версия штатного Dock-виджета [Pock](https://pock.app) — производная работа от [pock/dock-widget](https://github.com/pock/dock-widget).
 
@@ -10,6 +10,18 @@
 - **Бейджи непрочитанных** — настоящие цифры-бейджи берутся из настоящего Dock через Accessibility API. Ключ: `showBadgeValue`; цифра рисуется красным;
 - **Программное меню долгого нажатия** — Quit / Force Quit (красным) / Show all windows для выбранного приложения;
 - **rebuild-install.sh** — пересборка и установка одной командой: меняется только `Contents/MacOS/Dock` в уже установленном бандле, остальное остаётся нетронутым.
+
+## Требуется разрешение
+
+Бейджи непрочитанных и кнопка **Show all windows** читают данные через Accessibility API (системный доступ). Для Pock должно быть включено разрешение: **Системные настройки → Конфиденциальность и безопасность → Универсальный доступ → Pock (вкл)**. Без него бейджи не отображаются и «Show all windows» не работает (остальное меню — работает). Если Pock переподписывался/обновлялся — выключите и включите переключатель заново.
+
+## Как выглядит
+
+Оффскрин-рендер виджет-вью в масштабе 2× (иконки — системные приложения, имена нейтральные; в живом Pock кнопки меню цветные).
+
+| Полоса с бейджем | Меню долгого нажатия |
+|---|---|
+| ![Полоса Dock с бейджем Telegram](docs/screenshots/dock-badge.png) | ![Меню долгого нажатия](docs/screenshots/dock-menu.png) |
 
 ## Установка
 
