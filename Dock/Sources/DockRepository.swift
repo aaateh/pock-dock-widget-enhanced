@@ -6,6 +6,9 @@
 //  Copyright © 2020 Pierluigi Galdi. All rights reserved.
 //
 
+import Foundation
+import os
+
 protocol DockDelegate: AnyObject {
 	func didUpdateDockItem(_ item: DockItem, at index: Int, terminated: Bool, isDefaults: Bool)
 	func didUpdateActiveItem(_ item: DockItem, at index: Int, activated: Bool)
@@ -23,12 +26,16 @@ class DockRepository {
 	private var notificationBadgeRefreshTimer: Timer!
 	private var shouldShowNotificationBadge: Bool {
 		let refreshInterval: NotificationBadgeRefreshRateKeys = Preferences[.notificationBadgeRefreshInterval]
-		return refreshInterval != .never
+		guard refreshInterval != .never else {
+			return false
+		}
+		return Preferences[.showBadgeValue]
 	}
 	private var showOnlyRunningApps: Bool { return Preferences[.showOnlyRunningApps] }
 	private var openFinderInsidePock: Bool { return Preferences[.openFinderInsidePock] }
 	private var dockFolderRepository: DockFolderRepository?
 	private var keyValueObservers: [NSKeyValueObservation] = []
+	private var excludedAppsObservers: [NSObjectProtocol] = []
 	
 	/// Data
 	private var defaultItems: [DockItem] 	= []
@@ -88,7 +95,8 @@ extension DockRepository {
 		registerForRunningAppsEvents()
 		registerForWorkspaceNotifications()
 		registerForInternalNotifications()
-		fileMonitor = FileMonitor(paths: [Constants.trashPath, Constants.dockPlist], delegate: self)
+		registerForExcludedAppsChanges()
+		fileMonitor = FileMonitor(paths: [Constants.trashPath, Constants.dockPlist, ExcludedApps.suiteDefaultsPlistPath], delegate: self)
 	}
 	
 	/// Unregister from events and notifications
@@ -96,7 +104,21 @@ extension DockRepository {
 		fileMonitor = nil
 		keyValueObservers.forEach { $0.invalidate() }
 		keyValueObservers.removeAll()
+		excludedAppsObservers.forEach({ NotificationCenter.default.removeObserver($0) })
+		excludedAppsObservers.removeAll()
 		NSWorkspace.shared.notificationCenter.removeObserver(self)
+	}
+	
+	// MARK: Excluded apps changes
+	/// Rebuild the widget when the blacklist changes (e.g. via `defaults write`).
+	private func registerForExcludedAppsChanges() {
+		excludedAppsObservers.append(NotificationCenter.default.addObserver(forName: UserDefaults.didChangeNotification,
+																			object: ExcludedApps.suiteDefaults,
+																			queue: .main,
+																			using: { _ in
+			NSLog("[DockWidget]: Excluded apps list changed, reloading dock.")
+			NSWorkspace.shared.notificationCenter.post(name: .shouldReloadDock, object: nil)
+		}))
 	}
 	
 	// MARK: Events
@@ -203,6 +225,11 @@ extension DockRepository {
 			/// Get app's bundle identifier
 			guard let bundleIdentifier = dataTile["bundle-identifier"] as? String else {
 				NSLog("[DockWidget]: Can't get app bundle identifier")
+				continue
+			}
+			/// Skip excluded apps
+			guard ExcludedApps.isExcluded(bundleIdentifier) == false else {
+				NSLog("[DockWidget]: Skipping excluded app: `\(bundleIdentifier)`")
 				continue
 			}
 			/// Check if item already exists
@@ -320,6 +347,9 @@ extension DockRepository {
 		guard app.activationPolicy == .regular else {
 			return
 		}
+		guard ExcludedApps.isExcluded(app.bundleIdentifier) == false else {
+			return
+		}
 		DispatchQueue.main.async { [weak self, app] in
 			guard let self = self else {
 				return
@@ -381,7 +411,11 @@ extension DockRepository {
 			return
 		}
 		for item in dockItems {
-			item.badge = PockDockHelper().getBadgeCountForItem(withName: item.name)
+			let badgeValue = PockDockHelper().getBadgeCountForItem(withName: item.name)
+			item.badge = badgeValue
+			if let badgeValue = badgeValue, badgeValue.isEmpty == false {
+				os_log("[Dock][Badge] `%{public}@`: %{public}@", log: dockLongPressLog, type: .default, item.name ?? "<unknown>", badgeValue)
+			}
 		}
 		delegate.didUpdateBadge(for: self.dockItems)
 	}
@@ -390,6 +424,11 @@ extension DockRepository {
 // MARK: File Monitor Delegate
 extension DockRepository: FileMonitorDelegate {
 	func didChange(fileMonitor: FileMonitor, paths: [String]) {
+		if paths.contains(ExcludedApps.suiteDefaultsPlistPath) {
+			/// Blacklist changed externally (`defaults write ...`), rebuild the widget.
+			NSLog("[DockWidget]: Excluded apps list changed, reloading dock.")
+			NSWorkspace.shared.notificationCenter.post(name: .shouldReloadDock, object: nil)
+		}
 		loadPersistentItems()
 	}
 }

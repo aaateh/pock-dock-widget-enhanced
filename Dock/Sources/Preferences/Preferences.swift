@@ -81,6 +81,9 @@ internal struct Preferences {
         case hideTrash
         case hidePersistentItems
         case openFinderInsidePock
+        /// Original 2.0.8 preference keys
+        case showBadgeValue
+        case closeAppExposeOnWindowSelection
     }
     static subscript<T>(_ key: Keys) -> T {
         get {
@@ -112,6 +115,10 @@ internal struct Preferences {
                     return false as! T
                 case .openFinderInsidePock:
                     return true as! T
+                case .showBadgeValue:
+                    return true as! T
+                case .closeAppExposeOnWindowSelection:
+                    return true as! T
                 }
             }
             return value
@@ -131,5 +138,7 @@ internal struct Preferences {
         Preferences[.hideTrash] = false
         Preferences[.hidePersistentItems] = false
         Preferences[.openFinderInsidePock] = true
+        Preferences[.showBadgeValue] = true
+        Preferences[.closeAppExposeOnWindowSelection] = true
     }
 }

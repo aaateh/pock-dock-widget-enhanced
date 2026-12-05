@@ -1,14 +1,19 @@
 ## .DS_Store
 .DS_Store
 
+## Build artifacts
+build/
+objs/
+
 ## No Pods folder
 Podfile.lock
 Pods
 
-## No Carthage folder
-Cartfile.resolved
-Carthage/
+## Local rebuild leftovers
+nib-backup/
+*.log
 
 ## Userdata
 Dock.xcodeproj/xcuserdata/
 Dock.xcworkspace/xcuserdata/
+

@@ -10,19 +10,21 @@ import Foundation
 import TinyConstraints
 
 class DockItemView: NSScrubberItemView {
-    
+
     /// Core
     private static let kBounceAnimationKey: String = "kBounceAnimationKey"
     private var isAnimating: Bool = false
 	private var isMouseOver: Bool = false
 	public  var diffId: Int!
+    /// Scrubber that owns this item (touch events are forwarded to it for long-press handling).
+    weak var owningScrubber: DockScrubber?
     
     /// UI
     public private(set) var contentView:   NSView!
     public private(set) var frontmostView: NSView!
     public private(set) var iconView:      NSImageView!
     public private(set) var dotView:       NSView!
-    public private(set) var badgeView:     NSView!
+    public private(set) var badgeView:     BadgeView!
     
     /// Load frontmost
     private func loadFrontmost() {
@@ -59,14 +61,12 @@ class DockItemView: NSScrubberItemView {
     
     /// Load badge view
     private func loadBadgeView() {
-        self.badgeView = NSView(frame: NSRect(origin: .zero, size: Constants.dockItemBadgeSize))
-        self.badgeView.wantsLayer = true
-        self.badgeView.layer?.cornerRadius = Constants.dockItemBadgeSize.width / 2
-        self.badgeView.layer?.backgroundColor = NSColor.red.cgColor
+        self.badgeView = BadgeView(frame: .zero)
         self.contentView.addSubview(self.badgeView, positioned: .above, relativeTo: self.iconView)
-		self.badgeView.size(Constants.dockItemBadgeSize)
-		self.badgeView.top(to: iconView, offset: -1)
-		self.badgeView.centerXToSuperview(offset: 10)
+		self.badgeView.height(15)
+		self.badgeView.width(min: 15)
+		self.badgeView.top(to: iconView, offset: -2)
+		self.badgeView.centerXToSuperview(offset: 11)
     }
     
     /// Init
@@ -79,6 +79,32 @@ class DockItemView: NSScrubberItemView {
     
     required init?(coder decoder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+
+    // MARK: Touch forwarding (hits land on this view; the scrubber needs them for long-press)
+
+    override func touchesBegan(with event: NSEvent) {
+        if let touch = event.allTouches().first {
+            owningScrubber?.handleTouchBegan(at: touch.location(in: self), from: self)
+        }
+        super.touchesBegan(with: event)
+    }
+
+    override func touchesMoved(with event: NSEvent) {
+        if let touch = event.allTouches().first {
+            owningScrubber?.handleTouchMoved(at: touch.location(in: self), from: self)
+        }
+        super.touchesMoved(with: event)
+    }
+
+    override func touchesEnded(with event: NSEvent) {
+        owningScrubber?.handleTouchEnded()
+        super.touchesEnded(with: event)
+    }
+
+    override func touchesCancelled(with event: NSEvent) {
+        owningScrubber?.handleTouchCancelled()
+        super.touchesCancelled(with: event)
     }
     
     func clear() {
@@ -124,6 +150,12 @@ class DockItemView: NSScrubberItemView {
         badgeView.layer?.opacity = hasBadge ? 1 : 0
     }
     public var hasBadge: Bool { return badgeView.layer?.opacity == 1 }
+
+    /// Sets the badge counter value shown on the icon (mirrors the real Dock badge).
+    public func set(badgeValue: String?) {
+        if badgeView == nil { loadBadgeView() }
+        badgeView.set(value: badgeValue)
+    }
 	
 	public func set(isMouseOver: Bool) {
 		guard isMouseOver else {

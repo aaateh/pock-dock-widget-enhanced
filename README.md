@@ -1,12 +1,40 @@
-# Dock Widget
-Display macOS Dock in Touch Bar and enjoy your screen in full-size every time!
+# Dock widget for Pock — enhanced
 
-# Features
-* It comes with fully-functional badge support so you will not miss any notification.
-* More features can be configured in widget settings along with other preferences.
-* It now includes multi-window support!
+> **EN:** Enhanced Dock widget for [Pock](https://pock.app): hide chosen apps from the Touch Bar dock by bundle id (defaults to Google Chrome), real unread badges from the macOS Dock via the Accessibility API, and a long-press context menu (Quit / Force Quit / Show all windows). Derived from [pock/dock-widget](https://github.com/pock/dock-widget) by Pierluigi Galdi — upstream has no LICENSE file, so all upstream credits remain (see [Attribution](#атрибуция)).
 
-# Preview
-<img src="https://pock.app/_nuxt/img/pock_dock_widget.6c84647.png" height="60">
+Расширенная версия штатного Dock-виджета [Pock](https://pock.app) — производная работа от [pock/dock-widget](https://github.com/pock/dock-widget).
 
-<img src="https://pock.app/_nuxt/img/pock_app_expose.122ed53.png" height="60">
+## Что добавлено относительно апстрима
+
+- **Скрытие приложений по bundle id** — по умолчанию из виджета скрыт Google Chrome (`com.google.Chrome`). Ключ: `excludedBundleIdentifiers` домена `com.pigigaldi.pock.Dock`; менять можно на лету (`defaults write` подхватывается без перезапуска Pock);
+- **Бейджи непрочитанных** — настоящие цифры-бейджи берутся из настоящего Dock через Accessibility API. Ключ: `showBadgeValue`; цифра рисуется красным;
+- **Программное меню долгого нажатия** — Quit / Force Quit (красным) / Show all windows для выбранного приложения;
+- **rebuild-install.sh** — пересборка и установка одной командой: меняется только `Contents/MacOS/Dock` в уже установленном бандле, остальное остаётся нетронутым.
+
+## Установка
+
+### Из исходников
+
+Требования: macOS с Touch Bar, установленный [Pock](https://pock.app) 0.9+ (его бандл `Dock.pock` даёт рантайм-фреймворки), Xcode Command Line Tools и git.
+
+```bash
+./rebuild-install.sh
+```
+
+При первом запуске скрипт скачивает исходники [PockKit](https://github.com/pock/pockkit) и [TinyConstraints](https://github.com/roberthein/TinyConstraints) (оба MIT) и собирает из них модули импорта, затем собирает бинарник `Dock` и заменяет им `Contents/MacOS/Dock` в установленном бандле. Только компиляция без установки: `NO_INSTALL=1 ./rebuild-install.sh`.
+
+### Настройки
+
+```bash
+# какие приложения скрыть (bundle id, массив)
+defaults write com.pigigaldi.pock.Dock excludedBundleIdentifiers -array com.google.Chrome
+
+# бейджи непрочитанных (по умолчанию включены)
+defaults write com.pigigaldi.pock.Dock showBadgeValue -bool true
+```
+
+## Атрибуция
+
+- Апстрим: [pock/dock-widget](https://github.com/pock/dock-widget) — Dock widget for Pock, © Pierluigi Galdi. У апстрима **нет файла LICENSE**; эта публикация — производная работа, все права оригинального автора сохраняются.
+- [Pock](https://github.com/pock/pock) и [PockKit](https://github.com/pock/pockkit) — © Pierluigi Galdi, MIT.
+- [TinyConstraints](https://github.com/roberthein/TinyConstraints) — © Robert-Hein Hooijmans, MIT.

@@ -20,11 +20,14 @@ class DockWidgetPreferencePane: NSViewController, PKWidgetPreference {
     
 	@IBOutlet weak var hideFinderCheckbox:                 NSButton!
     @IBOutlet weak var showOnlyRunningApps:                NSButton!
-	@IBOutlet weak var hideRunningIndicator:			   NSButton!
+	@IBOutlet weak var hideRunningIndicator:			   NSButton?
     @IBOutlet weak var hideTrashCheckbox:                  NSButton!
     @IBOutlet weak var hidePersistentItemsCheckbox:        NSButton!
     @IBOutlet weak var openFinderInsidePockCheckbox:       NSButton!
     @IBOutlet weak var itemSpacingTextField:               NSTextField!
+    /// Widgets of the original 2.0.8 nib (not present in public master sources).
+    @IBOutlet weak var showBadgeValueCheckbox:             NSButton!
+    @IBOutlet weak var closeAppExposeOnWindowSelection:    NSButton?
 
     /// Preferenceable
     static var nibName: NSNib.Name = "DockWidgetPreferencePane"
@@ -74,11 +77,13 @@ class DockWidgetPreferencePane: NSViewController, PKWidgetPreference {
 		self.hideSystemDock.state				= Preferences[.hideSystemDock]	== true	? .on : .off
         self.hideFinderCheckbox.state           = Preferences[.hideFinder]           	? .on : .off
         self.showOnlyRunningApps.state          = Preferences[.showOnlyRunningApps]  	? .on : .off
-		self.hideRunningIndicator.state			= Preferences[.hideRunningIndicator] 	? .on : .off
+		self.hideRunningIndicator?.state		= Preferences[.hideRunningIndicator] 	? .on : .off
         self.hideTrashCheckbox.state            = Preferences[.hideTrash]            	? .on : .off
         self.hidePersistentItemsCheckbox.state  = Preferences[.hidePersistentItems]  	? .on : .off
         self.openFinderInsidePockCheckbox.state = Preferences[.openFinderInsidePock] 	? .on : .off
         self.hideTrashCheckbox.isEnabled        = !Preferences[.hidePersistentItems]
+        self.showBadgeValueCheckbox.state              = Preferences[.showBadgeValue]             ? .on : .off
+        self.closeAppExposeOnWindowSelection?.state    = Preferences[.closeAppExposeOnWindowSelection] ? .on : .off
 		
 		let itemSpacing: CGFloat = Preferences[.itemSpacing]
 		self.itemSpacingTextField.stringValue = "\(Int(itemSpacing))"
@@ -129,6 +134,17 @@ class DockWidgetPreferencePane: NSViewController, PKWidgetPreference {
     @IBAction private func didChangeOpenFinderInsidePockValue(button: NSButton) {
 		Preferences[.openFinderInsidePock] = button.state == .on
     }
+	
+	// MARK: Original 2.0.8 nib actions
+	
+	@IBAction private func didChangeShowBadgeValue(button: NSButton) {
+		Preferences[.showBadgeValue] = button.state == .on
+		NSWorkspace.shared.notificationCenter.post(name: .shouldReloadDock, object: nil)
+	}
+	
+	@IBAction private func didChangeCloseAppExposeOnWindowSelectionValue(button: NSButton) {
+		Preferences[.closeAppExposeOnWindowSelection] = button.state == .on
+	}
 	
 	@IBAction private func enableOrDisableSystemDock(_ sender: Any?) {
 		let previousMode = DockHelper.currentMode

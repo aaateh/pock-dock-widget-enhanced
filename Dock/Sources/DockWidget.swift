@@ -9,6 +9,7 @@
 import Foundation
 import PockKit
 import TinyConstraints
+import os
 
 class DockWidget: NSObject, PKWidget, PKScreenEdgeMouseDelegate {
 	
@@ -22,7 +23,7 @@ class DockWidget: NSObject, PKWidget, PKScreenEdgeMouseDelegate {
 	
 	/// UI
 	private var stackView:          NSStackView! = NSStackView(frame: .zero)
-	private var dockScrubber:       NSScrubber!  = NSScrubber(frame: NSRect(x: 0, y: 0, width: 200, height: 30))
+	private var dockScrubber:       DockScrubber!  = DockScrubber(frame: NSRect(x: 0, y: 0, width: 200, height: 30))
 	private var separator:          NSView! 	 = NSView(frame:     NSRect(x: 0, y: 0, width: 1, 	height: 20))
 	private var persistentScrubber: NSScrubber!  = NSScrubber(frame: NSRect(x: 0, y: 0, width: 50, 	height: 30))
 	
@@ -145,6 +146,9 @@ class DockWidget: NSObject, PKWidget, PKScreenEdgeMouseDelegate {
 		dockScrubber.isContinuous = false
 		dockScrubber.itemAlignment = .none
 		dockScrubber.scrubberLayout = layout
+		dockScrubber.didLongPressAtLocation = { [weak self] location in
+			self?.showAppOptions(at: location)
+		}
 		stackView.addArrangedSubview(dockScrubber)
 	}
 	
@@ -337,7 +341,12 @@ extension DockWidget: DockDelegate {
 		DispatchQueue.main.async { [weak self] in
 			guard let s = self else { return }
 			s.cachedDockItemViews.forEach({ view in
-				view.set(hasBadge: apps.first(where: { $0.diffId == view.diffId })?.hasBadge ?? false)
+				if let item = apps.first(where: { $0.diffId == view.diffId }) {
+					view.set(hasBadge: item.hasBadge)
+					view.set(badgeValue: item.badge)
+				}else {
+					view.set(hasBadge: false)
+				}
 			})
 		}
 	}
@@ -377,6 +386,7 @@ extension DockWidget: DockDelegate {
 		}()
 		if view == nil {
 			view = DockItemView(frame: .zero)
+			view.owningScrubber = isPersistent ? nil : dockScrubber
 			if isPersistent {
 				cachedPersistentItemViews.append(view)
 			}else {
@@ -412,6 +422,12 @@ extension DockWidget: NSScrubberDataSource {
 extension DockWidget: NSScrubberDelegate {
 	
 	func scrubber(_ scrubber: NSScrubber, didSelectItemAt selectedIndex: Int) {
+		if let dockScrubber = scrubber as? DockScrubber, dockScrubber.didCallLongPressHandler {
+			os_log("[Dock][Scrubber] Avoid normal press in favor of long press.", log: dockLongPressLog, type: .default)
+			dockScrubber.resetLongPressFlag()
+			scrubber.selectedIndex = -1
+			return
+		}
 		let item = scrubber == persistentScrubber ? persistentItems[selectedIndex] : dockItems[selectedIndex]
 		launchItem(item)
 		scrubber.selectedIndex = -1
@@ -430,6 +446,21 @@ extension DockWidget: NSScrubberDelegate {
 			itemView.set(isLaunching: true)
 		}
 		dockRepository.launch(item: item, completion: { _ in })
+	}
+}
+
+// MARK: App options (long press)
+extension DockWidget {
+	private func showAppOptions(at locationInScrubber: NSPoint) {
+		guard dockScrubber != nil else { return }
+		let location = dockScrubber.convert(locationInScrubber, to: self.view)
+		guard let item = self.item(at: location, in: self.view), item.bundleIdentifier != nil else {
+			os_log("[Dock] Long press on non-app item, ignoring.", log: dockLongPressLog, type: .default)
+			return
+		}
+		os_log("[Dock] Showing app options for: `%{public}@` (%{public}@)", log: dockLongPressLog, type: .default, item.name ?? "<unknown>", item.bundleIdentifier ?? "?")
+		let controller = AppOptionsController.load(item: item)
+		controller.pushOnMainNavigationController()
 	}
 }
 
